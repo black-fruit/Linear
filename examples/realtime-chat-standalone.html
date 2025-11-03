@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Realtime Chat App - 支持指定 Room ID</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+      background-color: #f6f8fa;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .setup-panel {
+      background: white;
+      border: 1px solid #d0d7de;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .setup-panel h2 {
+      margin-bottom: 16px;
+      font-size: 20px;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: #0969da;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #0860ca;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .chat-container {
+      background: white;
+      border: 1px solid #d0d7de;
+      border-radius: 12px;
+      height: 600px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .chat-header {
+      padding: 16px;
+      border-bottom: 1px solid #d0d7de;
+      background: #f6f8fa;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chat-header h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+
+    .chat-header .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #656d76;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .status-dot.connected {
+      background: #1a7f37;
+    }
+
+    .status-dot.disconnected {
+      background: #d1242f;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .message {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .message.own {
+      align-items: flex-end;
+    }
+
+    .message-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      font-size: 12px;
+      color: #656d76;
+    }
+
+    .message-header .username {
+      font-weight: 600;
+    }
+
+    .message-content {
+      padding: 10px 14px;
+      border-radius: 12px;
+      max-width: 70%;
+      word-break: break-word;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .message.own .message-content {
+      background: #0969da;
+      color: white;
+    }
+
+    .message:not(.own) .message-content {
+      background: #f6f8fa;
+      color: #24292f;
+    }
+
+    .chat-input {
+      padding: 16px;
+      border-top: 1px solid #d0d7de;
+      background: #f6f8fa;
+      display: flex;
+      gap: 8px;
+    }
+
+    .chat-input input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #656d76;
+      padding: 40px;
+      font-size: 14px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .error {
+      background: #ffebe9;
+      border: 1px solid #ff8182;
+      color: #d1242f;
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 设置面板 -->
+    <div id="setupPanel" class="setup-panel">
+      <h2>🚀 Realtime Chat 设置</h2>
+      <div class="form-group">
+        <label>API Key</label>
+        <input type="text" id="apiKeyInput" placeholder="sk_...">
+      </div>
+      <div class="form-group">
+        <label>Database ID</label>
+        <input type="text" id="databaseIdInput" placeholder="clx123abc...">
+      </div>
+      <div class="form-group">
+        <label>Room ID (聊天室)</label>
+        <input type="text" id="roomIdInput" placeholder="general" value="general">
+      </div>
+      <div class="form-group">
+        <label>用户名</label>
+        <input type="text" id="usernameInput" placeholder="张三">
+      </div>
+      <button class="btn btn-primary" onclick="startChat()">开始聊天</button>
+    </div>
+
+    <!-- 聊天容器 -->
+    <div id="chatContainer" class="chat-container hidden">
+      <div class="chat-header">
+        <div>
+          <h2 id="roomTitle">聊天室</h2>
+          <div style="font-size: 12px; color: #656d76;" id="userInfo"></div>
+        </div>
+        <div class="status">
+          <div class="status-dot" id="statusDot"></div>
+          <span id="statusText">未连接</span>
+        </div>
+      </div>
+
+      <div id="errorContainer"></div>
+
+      <div class="messages" id="messages">
+        <div class="empty-state">还没有消息，开始聊天吧！</div>
+      </div>
+
+      <div class="chat-input">
+        <input 
+          type="text" 
+          id="messageInput" 
+          placeholder="输入消息... (Enter 发送)"
+          onkeypress="handleKeyPress(event)"
+        >
+        <button class="btn btn-primary" onclick="sendMessage()" id="sendBtn">发送</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 全局变量
+    let ws = null
+    let config = {}
+    let messages = []
+    let userId = 'user_' + Math.random().toString(36).substr(2, 9)
+
+    // 开始聊天
+    async function startChat() {
+      config = {
+        apiKey: document.getElementById('apiKeyInput').value,
+        databaseId: document.getElementById('databaseIdInput').value,
+        roomId: document.getElementById('roomIdInput').value,
+        username: document.getElementById('usernameInput').value
+      }
+
+      if (!config.apiKey || !config.databaseId || !config.roomId || !config.username) {
+        showError('请填写所有字段')
+        return
+      }
+
+      // 隐藏设置面板，显示聊天界面
+      document.getElementById('setupPanel').classList.add('hidden')
+      document.getElementById('chatContainer').classList.remove('hidden')
+      
+      // 更新界面
+      document.getElementById('roomTitle').textContent = '聊天室: ' + config.roomId
+      document.getElementById('userInfo').textContent = config.username + ' (' + userId + ')'
+
+      // 加载历史消息
+      await loadHistory()
+
+      // 连接 Realtime
+      connectRealtime()
+    }
+
+    // 加载历史消息
+    async function loadHistory() {
+      try {
+        const response = await fetch(`http://localhost:3000/api/databases/${config.databaseId}/query`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${config.apiKey}`
+          },
+          body: JSON.stringify({
+            query: `SELECT * FROM messages WHERE room_id = '${config.roomId}' ORDER BY created_at ASC LIMIT 100`
+          })
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          messages = data.rows || []
+          renderMessages()
+        }
+      } catch (err) {
+        console.error('加载历史消息失败:', err)
+      }
+    }
+
+    // 连接 Realtime
+    function connectRealtime() {
+      const wsUrl = `ws://localhost:3000/realtime?apiKey=${config.apiKey}`
+      ws = new WebSocket(wsUrl)
+
+      ws.onopen = () => {
+        console.log('✅ WebSocket 已连接')
+        updateStatus(true)
+
+        // 订阅 messages 表
+        ws.send(JSON.stringify({
+          event: 'subscribe',
+          payload: {
+            channel: `db:${config.databaseId}:messages`,
+            table: 'messages'
+          }
+        }))
+      }
+
+      ws.onmessage = (event) => {
+        const message = JSON.parse(event.data)
+        console.log('收到消息:', message)
+
+        if (message.event === 'change') {
+          handleChange(message.payload)
+        } else if (message.event === 'subscribed') {
+          console.log('✅ 已订阅:', message.payload.channel)
+        }
+      }
+
+      ws.onerror = (error) => {
+        console.error('WebSocket 错误:', error)
+        showError('连接失败')
+        updateStatus(false)
+      }
+
+      ws.onclose = () => {
+        console.log('🔌 WebSocket 已断开')
+        updateStatus(false)
+      }
+    }
+
+    // 处理数据变更
+    function handleChange(change) {
+      if (change.type === 'INSERT' && change.new.room_id === config.roomId) {
+        // 避免重复
+        if (!messages.some(m => m.id === change.new.id)) {
+          messages.push(change.new)
+          renderMessages()
+          scrollToBottom()
+        }
+      } else if (change.type === 'UPDATE' && change.new.room_id === config.roomId) {
+        messages = messages.map(m => m.id === change.new.id ? change.new : m)
+        renderMessages()
+      } else if (change.type === 'DELETE' && change.old.room_id === config.roomId) {
+        messages = messages.filter(m => m.id !== change.old.id)
+        renderMessages()
+      }
+    }
+
+    // 发送消息
+    async function sendMessage() {
+      const input = document.getElementById('messageInput')
+      const content = input.value.trim()
+
+      if (!content) return
+
+      try {
+        const response = await fetch(`http://localhost:3000/api/databases/${config.databaseId}/query`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${config.apiKey}`
+          },
+          body: JSON.stringify({
+            query: `INSERT INTO messages (room_id, user_id, username, content) VALUES ('${config.roomId}', '${userId}', '${config.username}', '${content.replace(/'/g, "''")}')`
+          })
+        })
+
+        if (response.ok) {
+          input.value = ''
+        } else {
+          const data = await response.json()
+          showError('发送失败: ' + data.error)
+        }
+      } catch (err) {
+        showError('发送失败: ' + err.message)
+      }
+    }
+
+    // 渲染消息
+    function renderMessages() {
+      const container = document.getElementById('messages')
+      
+      if (messages.length === 0) {
+        container.innerHTML = '<div class="empty-state">还没有消息，开始聊天吧！</div>'
+        return
+      }
+
+      container.innerHTML = messages.map(msg => {
+        const isOwn = msg.user_id === userId
+        const time = new Date(msg.created_at).toLocaleTimeString('zh-CN', {
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+
+        return `
+          <div class="message ${isOwn ? 'own' : ''}">
+            <div class="message-header">
+              <span class="username">${isOwn ? '我' : msg.username}</span>
+              <span>${time}</span>
+            </div>
+            <div class="message-content">${escapeHtml(msg.content)}</div>
+          </div>
+        `
+      }).join('')
+
+      scrollToBottom()
+    }
+
+    // 滚动到底部
+    function scrollToBottom() {
+      const container = document.getElementById('messages')
+      container.scrollTop = container.scrollHeight
+    }
+
+    // 更新连接状态
+    function updateStatus(connected) {
+      const dot = document.getElementById('statusDot')
+      const text = document.getElementById('statusText')
+      const sendBtn = document.getElementById('sendBtn')
+      const input = document.getElementById('messageInput')
+
+      if (connected) {
+        dot.classList.add('connected')
+        dot.classList.remove('disconnected')
+        text.textContent = '已连接'
+        sendBtn.disabled = false
+        input.disabled = false
+      } else {
+        dot.classList.remove('connected')
+        dot.classList.add('disconnected')
+        text.textContent = '未连接'
+        sendBtn.disabled = true
+        input.disabled = true
+      }
+    }
+
+    // 显示错误
+    function showError(message) {
+      const container = document.getElementById('errorContainer')
+      container.innerHTML = `<div class="error">${message}</div>`
+      setTimeout(() => {
+        container.innerHTML = ''
+      }, 5000)
+    }
+
+    // 处理回车键
+    function handleKeyPress(event) {
+      if (event.key === 'Enter') {
+        sendMessage()
+      }
+    }
+
+    // HTML 转义
+    function escapeHtml(text) {
+      const div = document.createElement('div')
+      div.textContent = text
+      return div.innerHTML
+    }
+  </script>
+</body>
+</html>

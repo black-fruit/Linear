@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  username  String     @unique
+  password  String
+  role      Role       @default(TENANT)
+  apiKey    String?    @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  databases Database[]
+}
+
+model Database {
+  id         String    @id @default(cuid())
+  name       String    @unique
+  host       String
+  port       Int       @default(5432)
+  dbName     String
+  dbUsername String
+  dbPassword String
+  userId     String
+  expiresAt  DateTime?
+  isActive   Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum Role {
+  SUPER_ADMIN
+  TENANT
+}
